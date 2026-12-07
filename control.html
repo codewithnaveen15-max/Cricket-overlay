@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scorer panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --navy:#0A0E27; --navy2:#131A3F; --gold:#FFD60A; --cyan:#00D4FF; --red:#E5243B; --white:#F4F6FF; --muted:#9AA4D6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--navy); color: var(--white); font: 16px/1.4 system-ui, sans-serif; padding: 14px; max-width: 720px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  #status { font-size: 13px; padding: 3px 10px; border-radius: 12px; background: var(--navy2); color: var(--muted); }
+  #status.ok { background: #0f5132; color: #d1f7e0; }
+  #status.bad { background: #5c1a24; color: #ffd6db; }
+  .live { background: var(--navy2); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 22px; font-weight: 700; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .live small { font-weight: 500; font-size: 14px; color: var(--muted); display: block; }
+  .grid { display: grid; gap: 8px; grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 16px 0; background: var(--navy2); color: var(--white); cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .four { background: var(--cyan); color: var(--navy); }
+  .six { background: var(--gold); color: var(--navy); }
+  .wkt { background: var(--red); }
+  .ghost { background: transparent; border: 1px solid var(--muted); font-weight: 600; padding: 12px 0; }
+  details { background: var(--navy2); border-radius: 10px; padding: 10px 14px; margin: 14px 0; }
+  summary { cursor: pointer; font-weight: 700; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #2b3568; background: var(--navy); color: var(--white); font: inherit; }
+  input[type=color] { padding: 2px; height: 42px; }
+  .row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  body.auto .grid { opacity: .35; pointer-events: none; }
+  #setup { display: none; background: var(--navy2); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  body.needsetup #setup { display: block; }
+  body.needsetup > *:not(#setup):not(h1):not(script) { display: none !important; }
+  #setup button.go { width: 100%; margin-top: 14px; background: var(--gold); color: var(--navy); }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<h1>Scorer panel <span id="status">connecting</span></h1>
+
+<div id="setup">
+  <b>First-time setup (once)</b>
+  <p class="hint">Paste the database URL from your Firebase Realtime Database page. The room name is a secret code made for you. Keep it.</p>
+  <label>Firebase database URL</label><input id="dbIn" placeholder="https://your-project-default-rtdb.firebaseio.com" autocapitalize="off" autocomplete="off" inputmode="url">
+  <label>Room name (keep the random one)</label><input id="roomIn" autocapitalize="off" autocomplete="off">
+  <button class="go" id="saveCfg">Save and continue</button>
+</div>
+
+<div class="live" id="live"></div>
+
+<div class="grid">
+  <button data-r="0">0</button><button data-r="1">1</button><button data-r="2">2</button><button data-r="3">3</button>
+  <button data-r="4" class="four">4</button><button data-r="6" class="six">6</button>
+  <button id="wk" class="wkt">Wicket</button><button id="undo" class="ghost">Undo</button>
+</div>
+<div class="grid">
+  <button data-x="wd" class="ghost">Wide</button><button data-x="nb" class="ghost">No ball</button>
+  <button data-x="b" class="ghost">Bye</button><button data-x="lb" class="ghost">Leg bye</button>
+</div>
+<p class="hint" id="extraHint">Tap an extra, then the runs run (for a plain wide, tap 0).</p>
+<div class="grid">
+  <button id="swap" class="ghost">Swap strike</button><button id="newBowler" class="ghost">New bowler</button>
+  <button id="newBat" class="ghost">New batter</button><button id="inn2" class="ghost">2nd innings</button>
+</div>
+
+<details open>
+  <summary>Match setup</summary>
+  <label>Series / match title</label><input id="series">
+  <label>Batting team (name, short, colour)</label>
+  <div class="row"><input id="batName"><input id="batShort" maxlength="4"><input id="batColor" type="color"></div>
+  <label>Bowling team (name, short, colour)</label>
+  <div class="row"><input id="bowlName"><input id="bowlShort" maxlength="4"><input id="bowlColor" type="color"></div>
+  <div class="row2">
+    <div><label>Overs per innings</label><input id="maxOvers" type="number" min="1" max="50"></div>
+    <div><label>Target (0 = 1st innings)</label><input id="target" type="number" min="0"></div>
+  </div>
+  <div class="row2">
+    <div><label>Batter 1</label><input id="b0"></div>
+    <div><label>Batter 2</label><input id="b1"></div>
+  </div>
+  <label>Current bowler</label><input id="bowler">
+</details>
+
+<details open>
+  <summary>Overlay link for Moblin</summary>
+  <p class="hint">Copy this link into a Browser widget in Moblin on the streaming phone.</p>
+  <input id="ovLink" readonly>
+  <div class="row2" style="margin-top:8px"><button class="ghost" id="copyLink">Copy link</button><button class="ghost" id="shareLink">Share link</button></div>
+</details>
+
+<details>
+  <summary>More</summary>
+  <button class="ghost" id="reset" style="margin-top:6px;width:100%">Reset match</button>
+  <button class="ghost" id="changeCfg" style="margin-top:8px;width:100%">Change database settings</button>
+  <p class="hint">Anyone with the scorer or overlay link can change or read the score, so keep both private.</p>
+</details>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const overs = (b) => `${Math.floor(b / 6)}.${b % 6}`;
+  const blank = (name) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0 });
+  let S, hist = [], pendingExtra = null;
+
+  function cricketConfig() {
+    const q = new URLSearchParams(location.search);
+    let db = q.get('db'), room = q.get('room');
+    if (!db || !room) return null;
+    const local = /^http:\/\/(127\.0\.0\.1|localhost)/.test(db);
+    db = local ? db.replace(/\/+$/, '') : 'https://' + db.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    return { dbUrl: db, room: room.replace(/[^A-Za-z0-9_-]/g, '') };
+  }
+  const randRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => (n % 36).toString(36)).join('');
+  let C = cricketConfig();
+  if (!C) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cricketCfg') || 'null');
+      if (saved && saved.db && saved.room) {
+        history.replaceState(null, '', location.pathname + '?db=' + encodeURIComponent(saved.db) + '&room=' + encodeURIComponent(saved.room));
+        C = cricketConfig();
+      }
+    } catch (e) { /* storage blocked: fall through to setup */ }
+  }
+  C = C || {};
+  const DB = (C.dbUrl || '') + '/rooms/' + encodeURIComponent(C.room || '') + '.json';
+  const configured = !!(C.dbUrl && C.room);
+
+  if (!configured) {
+    document.body.classList.add('needsetup');
+    $('roomIn').value = randRoom();
+    $('saveCfg').onclick = () => {
+      const v = $('dbIn').value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      const room = $('roomIn').value.replace(/[^A-Za-z0-9_-]/g, '');
+      if (!/(firebaseio\.com|firebasedatabase\.app)$/.test(v)) { alert('That does not look like a Firebase database URL. It should end in firebaseio.com or firebasedatabase.app'); return; }
+      if (room.length < 12) { alert('The room name needs at least 12 letters or numbers.'); return; }
+      try { localStorage.setItem('cricketCfg', JSON.stringify({ db: v, room })); } catch (e) { /* ignore */ }
+      location.replace(location.pathname + '?db=' + encodeURIComponent(v) + '&room=' + encodeURIComponent(room));
+    };
+  } else {
+    const ovUrl = new URL('overlay.html?db=' + encodeURIComponent(C.dbUrl.replace(/^https:\/\//, '')) + '&room=' + encodeURIComponent(C.room), location.href).href;
+    $('ovLink').value = ovUrl;
+    $('copyLink').onclick = async () => {
+      try { await navigator.clipboard.writeText(ovUrl); $('copyLink').textContent = 'Copied'; }
+      catch (e) { $('ovLink').select(); $('ovLink').setSelectionRange(0, 9999); $('copyLink').textContent = 'Now press copy'; }
+    };
+    $('shareLink').onclick = () => { if (navigator.share) navigator.share({ title: 'Cricket overlay', url: ovUrl }).catch(() => {}); else $('copyLink').click(); };
+    $('changeCfg').onclick = () => { if (confirm('Clear the saved database settings on this phone?')) { try { localStorage.removeItem('cricketCfg'); } catch (e) {} location.replace(location.pathname); } };
+  }
+  const DEFAULT_STATE = {
+    series: 'Local Cup · Match 1',
+    bat: { name: 'Team A', short: 'TMA', color: '#004BA0' },
+    bowl: { name: 'Team B', short: 'TMB', color: '#D71920' },
+    runs: 0, wkts: 0, balls: 0, maxOvers: 20, target: 0,
+    batters: [blank('Batter 1'), blank('Batter 2')],
+    strike: 0, bowler: 'Bowler 1', bowlers: [], thisOver: [], overComplete: false, event: null
+  };
+  function norm(s) {
+    s.thisOver = s.thisOver || []; s.bowlers = s.bowlers || []; s.batters = s.batters || DEFAULT_STATE.batters;
+    return s;
+  }
+
+  function setStatus(t, cls) { const s = $('status'); s.textContent = t; s.className = cls || ''; }
+
+  function push() {
+    renderLive();
+    if (!configured) { setStatus('setup needed', 'bad'); return; }
+    fetch(DB, { method: 'PUT', body: JSON.stringify(S) })
+      .then((r) => r.ok ? setStatus('live', 'ok') : setStatus('rejected: check rules', 'bad'))
+      .catch(() => setStatus('offline', 'bad'));
+  }
+
+  function snapshot() { hist.push(JSON.stringify(S)); if (hist.length > 80) hist.shift(); }
+  function bowlerStats() {
+    let b = S.bowlers.find((x) => x.name === S.bowler);
+    if (!b) { b = { name: S.bowler, balls: 0, runs: 0, wkts: 0 }; S.bowlers.push(b); }
+    return b;
+  }
+  function boundary(b, r) { if (r === 4) b.fours++; if (r === 6) b.sixes++; }
+
+  function deliver(runs, kind, wicket) {
+    snapshot();
+    if (S.overComplete) { S.thisOver = []; S.overComplete = false; }
+    const bw = bowlerStats(), st = S.batters[S.strike];
+    let team = runs, legal = true, label = String(runs), ev = null;
+
+    if (kind === 'wd') { team = runs + 1; legal = false; bw.runs += team; label = runs ? `Wd+${runs}` : 'Wd'; }
+    else if (kind === 'nb') { team = runs + 1; legal = false; bw.runs += team; st.runs += runs; st.balls++; boundary(st, runs); label = runs ? `Nb+${runs}` : 'Nb'; if (runs >= 4) ev = runs === 6 ? 'SIX' : runs === 4 ? 'FOUR' : null; }
+    else if (kind === 'b' || kind === 'lb') { st.balls++; label = (kind === 'b' ? 'B' : 'Lb') + runs; }
+    else { st.runs += runs; st.balls++; bw.runs += runs; boundary(st, runs); ev = runs === 6 ? 'SIX' : runs === 4 ? 'FOUR' : null; }
+
+    S.runs += team;
+    if (legal) { S.balls++; bw.balls++; }
+
+    if (wicket) {
+      S.wkts++; bw.wkts++; label = 'W'; ev = 'WICKET';
+      const nm = prompt('New batter name?', 'New Batter');
+      S.batters[S.strike] = blank(nm || 'New Batter');
+    } else if (runs % 2 === 1) {
+      S.strike ^= 1;
+    }
+
+    S.thisOver.push(label);
+    if (legal && S.balls % 6 === 0) { S.overComplete = true; S.strike ^= 1; }
+    S.event = ev ? { id: Date.now(), type: ev } : null;
+    fillForm(); push();
+  }
+
+  document.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => {
+    const r = +b.dataset.r;
+    if (pendingExtra) { deliver(r, pendingExtra); pendingExtra = null; $('extraHint').textContent = 'Tap an extra, then the runs run (for a plain wide, tap 0).'; }
+    else deliver(r);
+  });
+  document.querySelectorAll('[data-x]').forEach((b) => b.onclick = () => {
+    pendingExtra = b.dataset.x;
+    $('extraHint').textContent = `Now tap the runs for the ${b.textContent.toLowerCase()}.`;
+  });
+  $('wk').onclick = () => deliver(0, null, true);
+  $('undo').onclick = () => { if (!hist.length) return; S = JSON.parse(hist.pop()); S.event = null; fillForm(); push(); };
+  $('swap').onclick = () => { snapshot(); S.strike ^= 1; push(); };
+  $('newBowler').onclick = () => { const n = prompt('Bowler name?', ''); if (n) { snapshot(); S.bowler = n; fillForm(); push(); } };
+  $('newBat').onclick = () => { const n = prompt('Replace the batter on strike with?', ''); if (n) { snapshot(); S.batters[S.strike] = blank(n); fillForm(); push(); } };
+  $('inn2').onclick = () => {
+    if (!confirm('Start the 2nd innings? Target will be this score + 1.')) return;
+    snapshot();
+    S.target = S.runs + 1;
+    [S.bat, S.bowl] = [S.bowl, S.bat];
+    Object.assign(S, { runs: 0, wkts: 0, balls: 0, thisOver: [], overComplete: false, strike: 0, bowlers: [], event: null });
+    S.batters = [blank(prompt('Opener 1?', 'Batter 1') || 'Batter 1'), blank(prompt('Opener 2?', 'Batter 2') || 'Batter 2')];
+    S.bowler = prompt('Opening bowler?', 'Bowler') || 'Bowler';
+    fillForm(); push();
+  };
+  $('reset').onclick = () => {
+    if (!confirm('Reset the whole match?')) return;
+    snapshot();
+    Object.assign(S, { runs: 0, wkts: 0, balls: 0, target: 0, thisOver: [], overComplete: false, strike: 0, bowlers: [], event: null });
+    S.batters = [blank(S.batters[0].name), blank(S.batters[1].name)];
+    fillForm(); push();
+  };
+
+  // Setup fields write straight into state
+  const bind = (id, fn) => $(id).addEventListener('change', () => { fn($(id).value); push(); });
+  bind('series', (v) => S.series = v);
+  bind('batName', (v) => S.bat.name = v);   bind('batShort', (v) => S.bat.short = v.toUpperCase());   bind('batColor', (v) => S.bat.color = v);
+  bind('bowlName', (v) => S.bowl.name = v); bind('bowlShort', (v) => S.bowl.short = v.toUpperCase()); bind('bowlColor', (v) => S.bowl.color = v);
+  bind('maxOvers', (v) => S.maxOvers = +v || 20);
+  bind('target', (v) => S.target = +v || 0);
+  bind('b0', (v) => S.batters[0].name = v);
+  bind('b1', (v) => S.batters[1].name = v);
+  bind('bowler', (v) => S.bowler = v);
+
+  function fillForm() {
+    $('series').value = S.series;
+    $('batName').value = S.bat.name; $('batShort').value = S.bat.short; $('batColor').value = S.bat.color;
+    $('bowlName').value = S.bowl.name; $('bowlShort').value = S.bowl.short; $('bowlColor').value = S.bowl.color;
+    $('maxOvers').value = S.maxOvers; $('target').value = S.target;
+    $('b0').value = S.batters[0].name; $('b1').value = S.batters[1].name;
+    $('bowler').value = S.bowler;
+  }
+
+  function renderLive() {
+    const st = S.batters[S.strike], bw = S.bowlers.find((x) => x.name === S.bowler) || { balls: 0, runs: 0, wkts: 0 };
+    $('live').innerHTML = `
+      <div>${S.bat.short} ${S.runs}-${S.wkts} <small>${overs(S.balls)} / ${S.maxOvers} overs</small></div>
+      <div>${st.name}* ${st.runs} (${st.balls}) <small>${S.bowler} ${bw.wkts}-${bw.runs} (${overs(bw.balls)})</small></div>`;
+  }
+
+  function start(s) {
+    S = norm(s && s.bat ? s : JSON.parse(JSON.stringify(DEFAULT_STATE)));
+    fillForm(); renderLive();
+    if (!s || !s.bat) push(); else setStatus('ready', 'ok');
+  }
+  if (!configured) { S = norm(JSON.parse(JSON.stringify(DEFAULT_STATE))); fillForm(); renderLive(); setStatus('setup needed', 'bad'); }
+  else fetch(DB).then((r) => r.json()).then(start).catch(() => { start(null); setStatus('offline', 'bad'); });
+</script>
+</body>
+</html>
